@@ -1,0 +1,210 @@
+import telebot
+from telebot import types
+from datetime import datetime
+
+TOKEN = "7748687863:AAFlVf40Nnin05oJaeagWIZ4eey_SFuchlM"
+ADMIN_ID = 7424107874
+CHANNELS = ["@zadxprootziv", "@zadxproooo"]
+GROUPS = ["@groupzadxpro"]
+
+bot = telebot.TeleBot(TOKEN)
+users = {}
+
+# ================= Санҷиши обуна ба каналҳо/гурӯҳ =================
+def check_sub(user_id):
+    try:
+        for ch in CHANNELS + GROUPS:
+            status = bot.get_chat_member(ch,user_id).status
+            if status not in ["member","administrator","creator"]:
+                return False
+        return True
+    except:
+        return False
+
+def sub_menu():
+    kb = types.InlineKeyboardMarkup()
+    for ch in CHANNELS:
+        kb.add(types.InlineKeyboardButton(f"📢 {ch}", url=f"https://t.me/{ch[1:]}"))
+    kb.add(types.InlineKeyboardButton("✅ Санҷиш", callback_data="check_sub"))
+    return kb
+
+# ================= Менюҳо =================
+def main_menu():
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    kb.row("💎 ДОНАТ КАРДАН", "⚙️ НАСТРОЙКА")
+    kb.row("✉️ ОТЗИВ")
+    return kb
+
+def back_menu():
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    kb.row("⬅️ БОЗГАШТ")
+    return kb
+
+def pay_menu():
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    kb.row("💳 ПАРДОХТ КАРДАН", "✅ ПАРДОХТ КАРДАМ")
+    kb.row("⬅️ БОЗГАШТ")
+    return kb
+
+# ================= Маҳсулот =================
+products = {
+    "💎 105 🛍️ - 11 сомони 💵":11,
+    "💎 326 🛍️ - 30 сомони 💵":30,
+    "💎 546 🛍️ - 52 сомони 💵":52,
+    "💎 1113 🛍️ - 102 сомони 💵":102,
+    "💎 2223 🛍️ - 261 сомони 💵":261,
+    "💎 5600+560 🎟️ - 556 сомони 💵":556,
+    "💎 Ваучер (450) 🎟️ - 17 сомони 💵":17,
+    "💎 Ваучер (2600) 🎟️ - 114 сомони 💵":114
+}
+
+settings_price = {
+    "50% 🎯":5,
+    "70% 🎯":7,
+    "90% 🎯":10
+}
+
+# ================= START =================
+@bot.message_handler(commands=['start'])
+def start(message):
+    uid = message.from_user.id
+    if not check_sub(uid):
+        bot.send_message(uid,"❗ Барои истифодаи бот аввал ба каналҳо ва гурӯҳ обуна шавед",reply_markup=sub_menu())
+        return
+    bot.send_message(uid,"Хуш омадед! 🎉",reply_markup=main_menu())
+
+# ================= ДОНАТ =================
+@bot.message_handler(func=lambda m:m.text=="💎 ДОНАТ КАРДАН")
+def buy_diamonds(message):
+    uid = message.from_user.id
+    msg = bot.send_message(uid,"🎮 ID Free Fire-ро фиристед (танҳо рақам 8–12)",reply_markup=back_menu())
+    bot.register_next_step_handler(msg,get_ff)
+
+def get_ff(message):
+    uid = message.from_user.id
+    if message.text=="⬅️ БОЗГАШТ":
+        bot.send_message(uid,"Меню",reply_markup=main_menu())
+        return
+    if not message.text.isdigit() or not (8<=len(message.text)<=12):
+        msg = bot.send_message(uid,"❌ Танҳо рақамҳои 8–12 иҷозат дода мешавад",reply_markup=back_menu())
+        bot.register_next_step_handler(msg,get_ff)
+        return
+    users[uid] = {"ff": message.text}
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    for p in products:
+        kb.row(p)
+    kb.row("⬅️ БОЗГАШТ")
+    bot.send_message(uid,"💎 Алмаз ё ваучерро интихоб кунед",reply_markup=kb)
+
+@bot.message_handler(func=lambda m:m.text in products)
+def select_product(message):
+    uid = message.from_user.id
+    users.setdefault(uid,{})
+    users[uid]["product"] = message.text
+    bot.send_message(uid,"Пардохтро интихоб кунед",reply_markup=pay_menu())
+
+# ================= НАСТРОЙКА =================
+@bot.message_handler(func=lambda m:m.text=="⚙️ НАСТРОЙКА")
+def settings(message):
+    uid = message.from_user.id
+    kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    for s in settings_price:
+        kb.row(s)
+    kb.row("⬅️ БОЗГАШТ")
+    bot.send_message(uid,"Фоизро интихоб кунед",reply_markup=kb)
+
+@bot.message_handler(func=lambda m:m.text in settings_price)
+def select_percent(message):
+    uid = message.from_user.id
+    users.setdefault(uid,{})
+    users[uid]["percent"] = message.text
+    msg = bot.send_message(uid,"📱 Модели телефонро нависед (бо ҳарфҳои англисӣ)",reply_markup=back_menu())
+    bot.register_next_step_handler(msg,get_model)
+
+def get_model(message):
+    uid = message.from_user.id
+    if message.text=="⬅️ БОЗГАШТ":
+        bot.send_message(uid,"Меню",reply_markup=main_menu())
+        return
+    if not all(ord(c)<128 for c in message.text):
+        msg = bot.send_message(uid,"❌ Танҳо ҳарфҳои англисӣ иҷозат дода мешавад\nМисол: Samsung A51",reply_markup=back_menu())
+        bot.register_next_step_handler(msg,get_model)
+        return
+    users[uid]["model"] = message.text
+    percent = users[uid]["percent"]
+    price = settings_price[percent]
+    bot.send_message(uid,f"Модели телефон шумо: {message.text}\nФоиз: {percent}\nНарх: {price} сомони",reply_markup=pay_menu())
+
+# ================= ПАРДОХТ =================
+@bot.message_handler(func=lambda m:m.text=="💳 ПАРДОХТ КАРДАН")
+def pay(message):
+    uid = message.from_user.id
+    user_data = users.get(uid, {})
+    
+    if "percent" in user_data:
+        price = settings_price[user_data["percent"]]
+    elif "product" in user_data:
+        price = products[user_data["product"]]
+    else:
+        price = 5
+
+    link=f"http://pay.expresspay.tj/?A=9762000105720154&s={price}&c=&f1=133&FIELD2=&FIELD3="
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("💳 ПАРДОХТ КАРДАН", url=link))
+    bot.send_message(uid,"Тугмаро пахш кунед барои пардохт:",reply_markup=kb)
+
+# ================= ЧЕК =================
+@bot.message_handler(func=lambda m:m.text=="✅ ПАРДОХТ КАРДАМ")
+def paid(message):
+    uid = message.from_user.id
+    msg = bot.send_message(uid,"📷 Чеки пардохтро ҳамчун СУРАТ фиристед",reply_markup=back_menu())
+    bot.register_next_step_handler(msg,get_check)
+
+def get_check(message):
+    uid = message.from_user.id
+    if message.text=="⬅️ БОЗГАШТ":
+        bot.send_message(uid,"Меню",reply_markup=main_menu())
+        return
+    if message.content_type != "photo":
+        msg = bot.send_message(uid,"❌ Танҳо СУРАТ иҷозат дода мешавад",reply_markup=back_menu())
+        bot.register_next_step_handler(msg,get_check)
+        return
+    now = datetime.now().strftime("%d.%m.%Y %H:%M")
+    user_data = users.get(uid, {})
+    text = f"ЗАКАЗ НАВ\nUSER ID: {uid}\nUSER TG: @{message.from_user.username}\nЗАКАЗ: {'НАСТРОЙКА' if 'percent' in user_data else 'АЛМАЗ'}\nМАХСУЛОТИ ШАХС: {user_data.get('product','')} {user_data.get('percent','')}\nМОДЕЛИ ТЕЛЕФОН: {user_data.get('model','')}\nTIME: {now}"
+    
+    kb = types.InlineKeyboardMarkup()
+    kb.add(
+        types.InlineKeyboardButton("✅ ТАСДИК", callback_data=f"ok_{uid}"),
+        types.InlineKeyboardButton("❌ РАД", callback_data=f"no_{uid}")
+    )
+    bot.send_photo(ADMIN_ID,message.photo[-1].file_id, caption=text, reply_markup=kb)
+    bot.send_message(uid,"Чек ба админ фиристода шуд ✅")
+
+# ================= АДМИН =================
+@bot.callback_query_handler(func=lambda c:c.data.startswith(("ok_","no_")))
+def admin(call):
+    if call.from_user.id != ADMIN_ID:
+        return
+    uid=int(call.data.split("_")[1])
+    if call.data.startswith("ok"):
+        bot.send_message(uid,"✅ Чеки шумо дуруст аст. Алмаз/Настройка ба шумо фиристода мешавад!")
+    else:
+        bot.send_message(uid,"❌ Чек дуруст нест. Лутфан дубора санҷед.")
+    # Пас аз тасдик/рад, кнопка нопадид мешавад
+    bot.edit_message_reply_markup(ADMIN_ID, call.message.message_id, reply_markup=None)
+
+# ================= ОТЗИВ =================
+@bot.message_handler(func=lambda m:m.text=="✉️ ОТЗИВ")
+def review(message):
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("📨 ДАРОМАДАН", url="https://t.me/zadxprootziv"))
+    bot.send_message(message.from_user.id,"Барои бовари шумо дароед бинед отзивхоро",reply_markup=kb)
+
+# ================= БОЗГАШТ =================
+@bot.message_handler(func=lambda m:m.text=="⬅️ БОЗГАШТ")
+def back(message):
+    bot.send_message(message.chat.id,"Меню",reply_markup=main_menu())
+
+# ================= РАВОН КУН =================
+bot.infinity_polling()
